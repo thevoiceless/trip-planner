@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Road Trip Weather Planner</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { --ink:#1f2933; --muted:#5f6b7a; --line:#dde3ea; --bg:#f4f6f9; --card:#fff; --accent:#1f6feb;
+    --l0:#2e9e5b; --l1:#d9a400; --l2:#e8710a; --l3:#d32f2f; --ln:#9aa0a6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#16324f; color:#fff; padding:14px 20px; }
+  header h1 { margin:0; font-size:21px; }
+  header p { margin:2px 0 0; opacity:.85; font-size:14px; }
+  .wrap { padding:14px 20px 40px; max-width:1700px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  h3 { font-size:15px; margin:0; }
+  label { display:block; font-size:12.5px; font-weight:600; color:var(--muted); margin-bottom:3px; }
+  input, select, button { font:inherit; color:inherit; }
+  input[type=text], input[type=date], input[type=time], input[type=number], select {
+    width:100%; padding:7px 9px; border:1px solid #c4ccd6; border-radius:7px; background:#fff; }
+  button { cursor:pointer; border:1px solid #c4ccd6; background:#fff; border-radius:7px; padding:7px 11px; }
+  button:hover { background:#eef3f9; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:600; }
+  button.primary:hover { background:#1a5fd0; }
+  button.small { padding:3px 8px; font-size:12.5px; }
+  .controls { display:grid; grid-template-columns: 2fr 2fr 1.1fr .9fr; gap:12px 14px; align-items:end; }
+  .controls2 { display:grid; grid-template-columns: repeat(5, 1fr); gap:12px 14px; align-items:end; margin-top:12px; }
+  .inline { display:flex; gap:6px; }
+  .inline > *:first-child { flex:1; }
+  .hint { font-size:12.5px; color:var(--muted); margin-top:3px; }
+  .err { color:var(--l3); font-size:12.5px; margin-top:3px; }
+  #status { font-size:13.5px; color:var(--muted); margin:0 0 10px; min-height:20px; }
+  .routes { display:grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap:10px; }
+  .rcard { border:2px solid var(--line); border-radius:10px; padding:10px 12px; background:#fff; cursor:pointer; text-align:left; }
+  .rcard:hover { border-color:#9db7dc; }
+  .rcard.sel { border-color:var(--accent); box-shadow:0 0 0 3px rgba(31,111,235,.15); }
+  .rcard .nm { font-weight:700; }
+  .rcard .via { font-size:12.5px; color:var(--muted); min-height:34px; }
+  .rcard .nums { font-size:13px; margin:5px 0; }
+  .strip { display:flex; height:9px; border-radius:5px; overflow:hidden; margin:6px 0 5px; background:#e6e9ee; }
+  .strip i { flex:1; }
+  .pill { display:inline-block; padding:1px 9px; border-radius:20px; font-size:12.5px; font-weight:700; color:#fff; white-space:nowrap; }
+  .worst { font-size:12.5px; color:var(--muted); margin-top:4px; }
+  .main { display:grid; grid-template-columns: minmax(380px, 46%) 1fr; gap:14px; align-items:start; }
+  .mapcol { position:sticky; top:8px; }
+  #map { height:calc(100vh - 110px); min-height:420px; max-height:900px; border-radius:10px; border:1px solid var(--line); }
+  .mapopts { display:flex; gap:16px; font-size:13px; margin-top:6px; flex-wrap:wrap; align-items:center; }
+  .mapopts label { display:inline-flex; gap:5px; align-items:center; margin:0; font-weight:500; color:var(--ink); font-size:13px; }
+  .legend span { display:inline-flex; align-items:center; gap:4px; margin-right:10px; font-size:12.5px; }
+  .dot { width:11px; height:11px; border-radius:50%; display:inline-block; }
+  .day { padding:0; overflow:hidden; }
+  .dayhead { padding:12px 16px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:10px; align-items:flex-start; flex-wrap:wrap; }
+  .dayhead .sub { font-size:13.5px; color:var(--muted); }
+  .daybody { padding:10px 16px 14px; }
+  table.st { width:100%; border-collapse:collapse; font-size:13.5px; }
+  table.st th { text-align:left; font-size:12px; color:var(--muted); font-weight:600; padding:4px 6px; border-bottom:1px solid var(--line); }
+  table.st td { padding:5px 6px; border-bottom:1px solid #eef1f5; vertical-align:top; }
+  table.st tr.row { cursor:pointer; }
+  table.st tr.row:hover td { background:#f2f6fc; }
+  td.lv { border-left:5px solid var(--ln); }
+  .rs { font-size:12.5px; color:var(--muted); }
+  .note { font-size:13.5px; background:#fff8e1; border:1px solid #f1dc9a; border-radius:8px; padding:7px 10px; margin:8px 0; }
+  .note.red { background:#fdecea; border-color:#f3b6b0; }
+  .note.blue { background:#eaf2fe; border-color:#bcd3f7; }
+  .night { background:#f7f9fc; border:1px solid var(--line); border-radius:9px; padding:10px 12px; margin-top:12px; }
+  .night .grid { display:grid; grid-template-columns: 1.6fr 1fr; gap:10px; margin:8px 0; }
+  .lodg { display:grid; grid-template-columns:1fr 1fr; gap:4px 18px; font-size:13px; margin-top:6px; }
+  .lodg ul { margin:4px 0 0; padding-left:18px; }
+  details { margin-top:10px; }
+  summary { cursor:pointer; font-weight:600; font-size:13.5px; color:var(--accent); }
+  .cams { display:grid; grid-template-columns: repeat(auto-fill, minmax(170px,1fr)); gap:8px; margin-top:8px; }
+  .cams figure { margin:0; font-size:11.5px; color:var(--muted); }
+  .cams img, .campop img { width:100%; border-radius:6px; background:#dde3ea; display:block; min-height:60px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .chip { border:1px solid var(--line); border-radius:9px; padding:6px 10px; background:#fff; font-size:13px; cursor:pointer; text-align:left; }
+  .chip.cur { border-color:var(--accent); background:#f1f6ff; }
+  .links a { display:inline-block; margin:2px 10px 2px 0; }
+  a { color:var(--accent); }
+  .emo { font-size:20px; line-height:1; text-shadow:0 0 3px #fff, 0 0 3px #fff; }
+  .pop h4 { margin:0 0 4px; font-size:14px; }
+  .pop table { border-collapse:collapse; font-size:12px; margin-top:6px; }
+  .pop td, .pop th { padding:2px 5px; border-bottom:1px solid #eee; text-align:left; }
+  .pop .now td { background:#eef4ff; font-weight:600; }
+  .alert { border-left:5px solid var(--l1); padding:5px 10px; margin:6px 0; background:#fafbfc; font-size:13.5px; }
+  @media (max-width: 1050px) { .main { grid-template-columns:1fr; } .mapcol { position:static; } #map { height:55vh; }
+    .controls, .controls2 { grid-template-columns:1fr 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🚙 Road Trip Weather Planner</h1>
+  <p>Weather, wind, ice and snow along your route — at the time you'll actually be there. Built for towing a travel trailer.</p>
+</header>
+<div class="wrap">
+
+  <div class="card">
+    <div class="controls">
+      <div>
+        <label for="from">Starting from</label>
+        <div class="inline"><input type="text" id="from" placeholder="City, State or address"><button id="locate" title="Use where I am right now">📍 Use my location</button></div>
+        <div class="err" id="fromErr"></div>
+      </div>
+      <div>
+        <label for="to">Going to</label>
+        <input type="text" id="to" placeholder="City, State or address">
+        <div class="err" id="toErr"></div>
+      </div>
+      <div>
+        <label for="date">Leaving on</label>
+        <input type="date" id="date">
+      </div>
+      <div>
+        <label for="time">at</label>
+        <div class="inline"><input type="time" id="time" step="900"><button id="now" title="Set to right now">Now</button></div>
+      </div>
+    </div>
+    <div class="controls2">
+      <div>
+        <label for="maxH">Most driving per day: <b id="maxHv"></b></label>
+        <input type="range" id="maxH" min="3" max="12" step="0.5">
+      </div>
+      <div>
+        <label for="dayStart">Start driving on later days at</label>
+        <input type="time" id="dayStart" step="900">
+      </div>
+      <div>
+        <label for="tow">Highway speed with trailer</label>
+        <select id="tow"><option value="55">55 mph</option><option value="60">60 mph</option><option value="62">62 mph</option><option value="65">65 mph</option><option value="70">70 mph</option><option value="80">No trailer (speed limit)</option></select>
+      </div>
+      <div>
+        <label for="brk">Fuel / rest breaks</label>
+        <select id="brk"><option value="0">None</option><option value="10">10 min every 2 hours</option><option value="15">15 min every 2 hours</option><option value="20">20 min every 2 hours</option><option value="30">30 min every 2 hours</option></select>
+      </div>
+      <div>
+        <label for="gust">Wind gusts start to worry me at</label>
+        <select id="gust"><option value="20">20 mph (very cautious)</option><option value="25">25 mph (typical for trailers)</option><option value="30">30 mph</option><option value="35">35 mph (heavy rig)</option></select>
+      </div>
+    </div>
+    <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin-top:12px; font-size:13.5px">
+      <b>Show:</b>
+      <span>Temperature <select id="uT" style="width:auto"><option value="C">°C</option><option value="F">°F</option></select></span>
+      <span>Distance <select id="uD" style="width:auto"><option value="mi">miles</option><option value="km">kilometres</option></select></span>
+      <span>Wind <select id="uW" style="width:auto"><option value="kmh">km/h</option><option value="mph">mph</option></select></span>
+    </div>
+    <div class="hint" style="margin-top:8px">Change anything above and the plan updates by itself. Times are shown in the local time zone of each place.</div>
+  </div>
+
+  <div class="card">
+    <h2>1. Pick a route <span style="font-weight:400;color:var(--muted);font-size:13px">— click a card to see its day-by-day plan. The colored bar shows conditions from start to finish.</span></h2>
+    <div id="status"></div>
+    <div class="routes" id="routes"></div>
+    <div style="display:flex; gap:8px; margin-top:12px; align-items:end; flex-wrap:wrap">
+      <div style="flex:0 1 320px"><label for="via">Want to go through a particular city? Add it to make your own route</label>
+        <input type="text" id="via" placeholder="e.g. Wichita, KS"></div>
+      <button id="addVia">Add to my route</button>
+      <div id="viaList" class="hint"></div>
+    </div>
+    <div class="err" id="viaErr"></div>
+  </div>
+
+  <div class="note" id="loadNote" style="display:none; margin:0 0 14px"></div>
+
+  <div class="card" id="leaveCard" style="display:none">
+    <h2>2. Is another day better? <span style="font-weight:400;color:var(--muted);font-size:13px">— same route, leaving at the same time on a different day. Click one to switch.</span></h2>
+    <div class="chips" id="leave"></div>
+  </div>
+
+  <div class="main">
+    <div class="mapcol">
+      <div id="map"></div>
+      <div class="mapopts">
+        <span class="legend">
+          <span><i class="dot" style="background:var(--l0)"></i>Good</span>
+          <span><i class="dot" style="background:var(--l1)"></i>Caution</span>
+          <span><i class="dot" style="background:var(--l2)"></i>Hazardous</span>
+          <span><i class="dot" style="background:var(--l3)"></i>Severe</span>
+          <span><i class="dot" style="background:var(--ln)"></i>No forecast yet</span>
+        </span>
+        <label><input type="checkbox" id="showCams" checked> 📷 Road cameras</label>
+        <label title="Arrows on the route showing the wind at the time you'd pass each spot"><input type="checkbox" id="showRouteWind" checked> ➤ Wind on route</label>
+        <label><input type="checkbox" id="showRadar"> 🌧 Radar</label>
+        <span id="radarCtl" style="display:none; align-items:center; gap:8px; flex:1 1 100%">
+          <input type="range" id="radarH" min="0" max="16" step="1" value="0" style="flex:0 1 260px" aria-label="Radar time">
+          <b id="radarLbl" style="font-size:13px"></b>
+        </span>
+      </div>
+      <div class="hint">Click any dot on the route for the forecast at the time you'd pass it. Click a gray line to switch routes.</div>
+    </div>
+    <div>
+      <div id="alerts"></div>
+      <div class="card" id="statesCard" style="display:none">
+        <h2>Official road conditions &amp; cameras by state</h2>
+        <div class="hint" style="margin-bottom:6px">These state sites show plowing status, closures, chain/wind restrictions and live cameras. Check them the morning of each drive.</div>
+        <div class="links" id="states"></div>
+      </div>
+      <div class="card">
+        <h2>How to read this</h2>
+        <div style="font-size:13.5px">
+          <p style="margin:0 0 6px">Each row is a spot along the road, about every 25 miles (40 km), with the forecast <b>for the hour you'd be driving through it</b>.</p>
+          <ul style="margin:0; padding-left:20px">
+            <li><b style="color:var(--l0)">Good</b> – nothing notable. <b style="color:var(--l1)">Caution</b> – breezy, light snow, slick spots possible. <b style="color:var(--l2)">Hazardous</b> – strong gusts for a trailer, snow falling, or ice likely. <b style="color:var(--l3)">Severe</b> – freezing rain, heavy snow, or dangerous wind: wait it out or pick another route.</li>
+            <li><b>Crosswind</b> means the wind hits the side of the trailer on that stretch — the kind that causes sway.</li>
+            <li>Forecasts are most reliable 1–3 days out. Beyond about a week they're a rough guide only.</li>
+            <li>This is a forecast, not a report of actual pavement conditions. Always check the state road-condition sites and cameras before heading out, and trust your own judgment — if it feels bad, stop.</li>
+          </ul>
+          <p class="hint" style="margin:8px 0 0">Data: Open-Meteo (forecasts), National Weather Service (alerts), OpenStreetMap / OSRM (map, routing, towns, lodging), state DOT cameras, RainViewer (radar).</p>
+        </div>
+      </div>
+      <div id="timeline"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const MI = 1609.344, STEP = 25 * MI;
+const COL = ['#2e9e5b', '#d9a400', '#e8710a', '#d32f2f'], GRAY = '#9aa0a6';
+const LNAME = ['Good', 'Caution', 'Hazardous', 'Severe'];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const col = l => l < 0 ? GRAY : COL[l];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const PRESETS = [
+  { id: 'direct', name: 'Most direct', vias: [], roads: 'I-64 and I-70 through St. Louis and Kansas City' },
+  { id: 'north', name: 'Northern', vias: [['Indianapolis', 39.7684, -86.1581], ['Des Moines', 41.5868, -93.6250], ['Omaha', 41.2565, -95.9345]], roads: 'I-65, I-74, I-80, I-76' },
+  { id: 'midsouth', name: 'Middle-south', vias: [['St. Louis', 38.6270, -90.1994], ['Springfield MO', 37.2090, -93.2923], ['Tulsa', 36.1540, -95.9928], ['Wichita', 37.6872, -97.3301], ['Salina', 38.8403, -97.6114]], roads: 'I-64, I-44, I-35, I-135, I-70' },
+  { id: 'south', name: 'Southern', vias: [['Nashville', 36.1627, -86.7816], ['Memphis', 35.1495, -90.0490], ['Little Rock', 34.7465, -92.2896], ['Oklahoma City', 35.4676, -97.5164], ['Wichita', 37.6872, -97.3301], ['Salina', 38.8403, -97.6114]], roads: 'I-65, I-40, I-35, I-135, I-70' },
+  { id: 'deepsouth', name: 'Far southern', vias: [['Nashville', 36.1627, -86.7816], ['Memphis', 35.1495, -90.0490], ['Little Rock', 34.7465, -92.2896], ['Oklahoma City', 35.4676, -97.5164], ['Amarillo', 35.2220, -101.8313], ['Raton', 36.9034, -104.4391], ['Pueblo', 38.2544, -104.6091]], roads: 'I-65, I-40, US-87, I-25', note: 'Crosses Raton Pass (7,800 ft / 2,400 m)' },
+];
+const STATE_SITES = {
+  KY: ['Kentucky', 'https://goky.ky.gov'], IN: ['Indiana', 'https://511in.org'], IL: ['Illinois', 'https://www.gettingaroundillinois.com'],
+  MO: ['Missouri', 'https://traveler.modot.org/map/'], KS: ['Kansas', 'https://www.kandrive.gov'], CO: ['Colorado', 'https://maps.cotrip.org'],
+  NE: ['Nebraska', 'https://511.nebraska.gov'], IA: ['Iowa', 'https://511ia.org'], TN: ['Tennessee', 'https://smartway.tn.gov'],
+  AR: ['Arkansas', 'https://www.idrivearkansas.com'], OK: ['Oklahoma', 'https://oktraffic.org'], TX: ['Texas', 'https://drivetexas.org'],
+  NM: ['New Mexico', 'https://nmroads.com'], WY: ['Wyoming', 'https://wyoroad.info'], OH: ['Ohio', 'https://ohgo.com'], MS: ['Mississippi', 'https://www.mdottraffic.com'],
+};
+const CAM_FEEDS = { KS: 'kstg', CO: 'cotg', IN: 'intg', NE: 'netg', IA: 'iatg' };
+
+/* ---------- saved settings ---------- */
+function defaultDepart() {
+  const n = new Date();
+  if (n.getHours() >= 12) { n.setDate(n.getDate() + 1); n.setHours(8, 0, 0, 0); } else { n.setHours(n.getHours() + 1, 0, 0, 0); }
+  return n;
+}
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const hm = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+const S = {
+  from: { name: 'Louisville, KY', lat: 38.2527, lon: -85.7585 }, to: { name: 'Denver, CO', lat: 39.7392, lon: -104.9903 },
+  date: ymd(defaultDepart()), time: hm(defaultDepart()), maxH: 8, dayStart: '08:00', tow: 62, brk: 15, gust: 25,
+  customVias: [], selected: 'direct', overrides: {}, extra: {}, uT: 'C', uD: 'mi', uW: 'kmh',
+};
+try {
+  const sv = JSON.parse(localStorage.getItem('tripPlanner1') || 'null');
+  if (sv && sv.from && sv.to) {
+    Object.assign(S, sv);
+    if (new Date(S.date + 'T' + S.time) < new Date(Date.now() - 3600e3)) { S.date = ymd(defaultDepart()); S.time = hm(defaultDepart()); }
+  }
+} catch (e) { }
+function save() { try { localStorage.setItem('tripPlanner1', JSON.stringify(S)); } catch (e) { } }
+
+/* ---------- geometry helpers ---------- */
+const rad = x => x * Math.PI / 180;
+function hav(a, b, c, d) { const p = rad(c - a), q = rad(d - b), h = Math.sin(p / 2) ** 2 + Math.cos(rad(a)) * Math.cos(rad(c)) * Math.sin(q / 2) ** 2; return 12742000 * Math.asin(Math.sqrt(h)); }
+function bearing(a, b, c, d) { const y = Math.sin(rad(d - b)) * Math.cos(rad(c)), x = Math.cos(rad(a)) * Math.sin(rad(c)) - Math.sin(rad(a)) * Math.cos(rad(c)) * Math.cos(rad(d - b)); return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360; }
+function decodePolyline(str) {
+  let i = 0, lat = 0, lon = 0; const out = [];
+  while (i < str.length) {
+    for (const k of [0, 1]) { let r = 0, s = 0, b; do { b = str.charCodeAt(i++) - 63; r |= (b & 31) << s; s += 5; } while (b >= 32); const dv = (r & 1) ? ~(r >> 1) : (r >> 1); if (k === 0) lat += dv; else lon += dv; }
+    out.push([lat / 1e5, lon / 1e5]);
+  }
+  return out;
+}
+function lowerBound(arr, x) { let lo = 0, hi = arr.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < x) lo = m + 1; else hi = m; } return lo; }
+const compass = d => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(d / 45) % 8];
+
+/* ---------- time formatting ---------- */
+const fmtCache = {};
+function fmt(epoch, tz, kind) {
+  const key = (tz || '') + kind; let f = fmtCache[key];
+  if (!f) {
+    const o = kind === 't' ? { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' } : kind === 'h' ? { hour: 'numeric' } : kind === 'd' ? { weekday: 'short', month: 'short', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' };
+    try { f = new Intl.DateTimeFormat('en-US', Object.assign({ timeZone: tz || undefined }, o)); } catch (e) { f = new Intl.DateTimeFormat('en-US', o); }
+    fmtCache[key] = f;
+  }
+  return f.format(new Date(epoch * 1000));
+}
+function fmtDur(sec) { const m = Math.round(sec / 60); return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' m'; }
+/* ---------- units (everything is stored in °F, mph, miles and inches, and converted only for display) ---------- */
+const KM = () => S.uD === 'km', DU = () => KM() ? 'km' : 'mi', MK = () => KM() ? 'Km ' : 'Mile ';
+const miles = m => Math.round(m / (KM() ? 1000 : MI)).toLocaleString();
+const fD1 = m => (m / (KM() ? 1000 : MI)).toFixed(1) + ' ' + DU();
+const fVis = mi => KM() ? (mi * 1.609).toFixed(1) + ' km' : mi.toFixed(1) + ' mi';
+const fElev = m => KM() ? Math.round(m).toLocaleString() + ' m' : Math.round(m * 3.281).toLocaleString() + ' ft';
+const uT = f => Math.round(S.uT === 'C' ? (f - 32) / 1.8 : f), fT = f => uT(f) + (S.uT === 'C' ? '°C' : '°F');
+const uW = v => Math.round(S.uW === 'kmh' ? v * 1.609344 : v), fW = v => uW(v) + (S.uW === 'kmh' ? ' km/h' : ' mph');
+const fRain = i => S.uT === 'C' ? (i * 25.4).toFixed(1) + ' mm' : i.toFixed(2) + '"';
+const fSnow = i => S.uT === 'C' ? (i * 2.54).toFixed(1) + ' cm' : i.toFixed(1) + '"';
+function unitLabels() {
+  for (const o of $('tow').options) if (+o.value < 80) o.textContent = KM() ? Math.round(o.value * 1.609) + ' km/h' : o.value + ' mph';
+  const tag = { 20: ' (very cautious)', 25: ' (typical for trailers)', 30: '', 35: ' (heavy rig)' };
+  for (const o of $('gust').options) o.textContent = fW(+o.value) + tag[o.value];
+}
+
+/* ---------- weather codes ---------- */
+const FRZ = new Set([56, 57, 66, 67]), SNOWC = new Set([71, 73, 75, 77, 85, 86]);
+function wxIcon(code, day) {
+  if (code == null) return ['', ''];
+  if (code === 0) return [day ? '☀️' : '🌙', 'Clear']; if (code <= 2) return [day ? '🌤️' : '☁️', 'Partly cloudy']; if (code === 3) return ['☁️', 'Cloudy'];
+  if (code === 45 || code === 48) return ['🌫️', 'Fog']; if (code <= 55) return ['🌦️', 'Drizzle']; if (code <= 57) return ['🧊', 'Freezing drizzle'];
+  if (code <= 65) return ['🌧️', 'Rain']; if (code <= 67) return ['🧊', 'Freezing rain']; if (code <= 77) return ['🌨️', 'Snow'];
+  if (code <= 82) return ['🌧️', 'Rain showers']; if (code <= 86) return ['🌨️', 'Snow showers']; return ['⛈️', 'Thunderstorm'];
+}
+
+/* ---------- routes ---------- */
+let routes = [];           // loaded route objects, in display order
+let planToken = 0, fitPending = true;
+const sel = () => routes.find(r => r.id === S.selected) || routes.find(r => r.coords) || null;
+
+function activeDefs() {
+  const A = S.from, B = S.to, D = hav(A.lat, A.lon, B.lat, B.lon), defs = [], seen = new Set();
+  const isHome = hav(A.lat, A.lon, 38.2527, -85.7585) < 60 * MI && hav(B.lat, B.lon, 39.7392, -104.9903) < 60 * MI;
+  for (const p of PRESETS) {
+    const vias = p.vias.filter(v => {
+      const ds = hav(A.lat, A.lon, v[1], v[2]), dv = hav(v[1], v[2], B.lat, B.lon), f = (ds * ds + D * D - dv * dv) / (2 * D * D);
+      return f > -0.03 && f < 0.97 && (ds + dv) <= D * 1.3 && ds > 30 * MI && dv > 30 * MI;
+    }).sort((a, b) => hav(b[1], b[2], B.lat, B.lon) - hav(a[1], a[2], B.lat, B.lon));
+    if (p.id !== 'direct' && !vias.length) continue;
+    const key = vias.map(v => v[0]).join('|'); if (seen.has(key)) continue; seen.add(key);
+    defs.push({ id: p.id, name: p.name, vias, desc: vias.length ? 'via ' + vias.map(v => v[0]).join(', ') : 'the fastest way', roads: (isHome || vias.length === p.vias.length) && (p.id !== 'direct' || isHome) ? p.roads : '', note: vias.some(v => v[0] === 'Raton') ? p.note : '' });
+  }
+  if (S.customVias.length) defs.push(customDef());
+  return defs;
+}
+function customDef() {
+  const B = S.to, vias = S.customVias.map(v => [v.name, v.lat, v.lon]).sort((a, b) => hav(b[1], b[2], B.lat, B.lon) - hav(a[1], a[2], B.lat, B.lon));
+  return { id: 'custom', name: 'My route', vias, desc: 'via ' + vias.map(v => v[0]).join(', '), roads: '', note: '' };
+}
+
+async function osrm(points) {
+  const path = points.map(p => p[1].toFixed(5) + ',' + p[0].toFixed(5)).join(';') + '?overview=full&geometries=polyline&steps=false';
+  const hosts = ['https://router.project-osrm.org/route/v1/driving/', 'https://routing.openstreetmap.de/routed-car/route/v1/driving/'];
+  let last;
+  for (const h of hosts) {
+    try { const r = await fetch(h + path); const j = await r.json(); if (j.code === 'Ok' && j.routes && j.routes[0]) return j.routes[0]; last = new Error(j.message || j.code); }
+    catch (e) { last = e; }
+  }
+  throw last || new Error('routing failed');
+}
+
+function buildRoute(def, o) {
+  const coords = decodePolyline(o.geometry), n = coords.length, cum = new Float64Array(n);
+  for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + hav(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]);
+  const scale = o.distance / (cum[n - 1] || 1); for (let i = 0; i < n; i++) cum[i] *= scale;
+  const total = cum[n - 1];
+  const legs = []; let d0 = 0; for (const l of o.legs) { legs.push({ d0, d1: d0 + l.distance, dur: l.duration }); d0 += l.distance; }
+  const ds = []; for (let d = 0; d < total - 8 * MI; d += STEP) ds.push(d); ds.push(total);
+  const samples = ds.map(d => {
+    const idx = lowerBound(cum, d), j = Math.min(n - 1, lowerBound(cum, d + 3000)), k = j > idx ? idx : Math.max(0, lowerBound(cum, d - 3000));
+    const a = coords[Math.min(idx, k)], b = coords[Math.max(j, idx)];
+    return { d, idx, lat: coords[idx][0], lon: coords[idx][1], brg: bearing(a[0], a[1], b[0], b[1]), wx: null, st: null, zones: [] };
+  });
+  const thin = []; let nd = 0; for (let i = 0; i < n; i++) if (cum[i] >= nd || i === n - 1) { thin.push({ lat: coords[i][0], lon: coords[i][1], d: cum[i] }); nd = cum[i] + 1000; }
+  return Object.assign({}, def, { coords, cum, total, legs, carDur: o.duration, samples, thin, towns: null, alerts: null, cams: null, extras: false, wxState: 'loading', wxKey: '' });
+}
+
+function speed(r) {
+  if (r._sp && r._spTow === S.tow) return r._sp;
+  const tow = S.tow * MI / 3600, D = [], T = [], V = []; let t = 0;
+  for (const l of r.legs) { const v = Math.min((l.d1 - l.d0) / Math.max(1, l.dur), tow) || tow; D.push(l.d0); T.push(t); V.push(v); t += (l.d1 - l.d0) / v; }
+  const tAt = d => { let i = D.length - 1; while (i > 0 && D[i] > d) i--; return T[i] + (d - D[i]) / V[i]; };
+  const dAt = tt => { let i = T.length - 1; while (i > 0 && T[i] > tt) i--; return Math.min(r.total, D[i] + (tt - T[i]) * V[i]); };
+  r._spTow = S.tow; return r._sp = { tAt, dAt };
+}
+function nearestSample(r, d) { let b = 0, bd = Infinity; for (let i = 0; i < r.samples.length; i++) { const x = Math.abs(r.samples[i].d - d); if (x < bd) { bd = x; b = i; } } return b; }
+function tzAt(r, d) { const w = r.samples[nearestSample(r, d)].wx; return w ? { off: w.off, tz: w.tz } : { off: -new Date().getTimezoneOffset() * 60, tz: null }; }
+function stateAt(r, d) { return r.samples[nearestSample(r, d)].st || ''; }
+function placeAt(r, d) {
+  if (d < 2 * MI) return S.from.name; if (d > r.total - 2 * MI) return S.to.name;
+  let b = null, bd = 13 * MI; for (const t of (r.towns || [])) { const x = Math.abs(t.d - d); if (x < bd) { bd = x; b = t; } }
+  const st = stateAt(r, d);
+  return b ? (bd < 4 * MI ? '' : 'near ') + b.name + (st ? ', ' + st : '') : MK() + miles(d) + (st ? ' (' + st + ')' : '');
+}
+
+/* ---------- day-by-day schedule ---------- */
+function schedule(r, dayShift) {
+  const sp = speed(r), total = r.total, bf = 1 + S.brk / 120;
+  const [y, m, d] = S.date.split('-').map(Number), [hh, mm] = S.time.split(':').map(Number), [sh, sm] = S.dayStart.split(':').map(Number);
+  let startEpoch = Date.UTC(y, m - 1, d + (dayShift || 0), hh, mm) / 1000 - tzAt(r, 0).off, startD = 0;
+  const days = [], ov = S.overrides[r.id] || {}, ex = S.extra[r.id] || {};
+  for (let k = 0; k < 20; k++) {
+    const t0 = sp.tAt(startD), remain = sp.tAt(total) - t0;
+    let endD, stop = null, final = false, auto = true;
+    if (remain <= S.maxH * 3600 + 1800) { endD = total; final = true; }
+    else {
+      const o = ov[k];
+      if (o != null && o > startD + 30 * MI && o < total - 5 * MI) { endD = o; auto = false; }
+      else {
+        const target = t0 + S.maxH * 3600; let best = null;
+        for (const t of (r.towns || [])) { const tt = sp.tAt(t.d); if (tt >= target - 5400 && tt <= target + 900 && (!best || t.pop > best.pop)) best = t; }
+        endD = best ? best.d : sp.dAt(target);
+      }
+      const town = (r.towns || []).find(t => Math.abs(t.d - endD) < 1);
+      const idx = lowerBound(r.cum, endD);
+      stop = town ? { name: town.name, lat: town.lat, lon: town.lon, rlat: r.coords[idx][0], rlon: r.coords[idx][1], town: true }
+        : { name: placeAt(r, endD), lat: r.coords[idx][0], lon: r.coords[idx][1], rlat: r.coords[idx][0], rlon: r.coords[idx][1], town: false };
+    }
+    const drive = sp.tAt(endD) - t0, endEpoch = startEpoch + drive * bf;
+    days.push({ k, startD, endD, startEpoch, endEpoch, drive, final, stop, auto, extra: ex[k] || 0 });
+    if (final) break;
+    const off = tzAt(r, endD).off, loc = new Date((endEpoch + off) * 1000);
+    let next = Date.UTC(loc.getUTCFullYear(), loc.getUTCMonth(), loc.getUTCDate() + 1 + (ex[k] || 0), sh, sm) / 1000 - off;
+    if (loc.getUTCHours() < 4 && next - 86400 > endEpoch + 3 * 3600) next -= 86400;
+    startEpoch = next; startD = endD;
+  }
+  const etaAt = dd => { const day = days.find(x => dd <= x.endD + 1) || days[days.length - 1]; return day.startEpoch + (sp.tAt(dd) - sp.tAt(day.startD)) * bf; };
+  return { days, etaAt, arrive: days[days.length - 1].endEpoch, drive: days.reduce((a, x) => a + x.drive, 0) };
+}
+
+/* ---------- hazard assessment ---------- */
+function assess(r, d, eta, useAlerts) {
+  const si = nearestSample(r, d), s = r.samples[si], wx = s.wx, out = { level: -1, reasons: [], v: null, si, eta, d };
+  if (!wx) return out;
+  const i = Math.round((eta - wx.t0) / 3600);
+  if (i < 0 || i >= wx.n || wx.temp[i] == null) return out;
+  const temp = wx.temp[i], gust = wx.gust[i] || 0, wind = wx.wind[i] || 0, dir = wx.dir[i] || 0, snow = wx.snow[i] || 0, precip = wx.precip[i] || 0, code = wx.code[i], vis = wx.vis[i] == null ? null : wx.vis[i] / 5280;
+  const rel = ((dir - s.brg) % 360 + 360) % 360, cross = Math.abs(Math.sin(rad(rel))), relName = cross > 0.6 ? 'crosswind' : (Math.cos(rad(rel)) > 0 ? 'headwind' : 'tailwind');
+  let snow12 = 0, snow24 = 0, liq12 = 0, frz12 = false;
+  for (let j = Math.max(0, i - 24); j < i; j++) { const sn = wx.snow[j] || 0; snow24 += sn; if (j >= i - 12) { snow12 += sn; if (FRZ.has(wx.code[j])) frz12 = true; if ((wx.precip[j] || 0) > 0 && sn === 0) liq12 += wx.precip[j]; } }
+  const R = [], add = (l, t) => R.push({ l, t });
+  if (FRZ.has(code)) add(3, 'Freezing rain or drizzle — roads likely icy');
+  if (snow >= 0.4) add(3, 'Heavy snow (' + fSnow(snow) + '/hr)'); else if (snow >= 0.1) add(2, 'Snow falling'); else if (snow > 0 || SNOWC.has(code)) add(1, 'Light snow or flurries');
+  if (!FRZ.has(code) && frz12 && temp <= 34) add(2, 'Freezing rain earlier — ice may remain');
+  if (snow12 >= 2 && temp <= 34) add(2, 'About ' + fSnow(snow12) + ' of snow in the past 12 hours — road may be snow-covered');
+  else if (snow12 >= 0.3 && temp <= 34 && snow < 0.1) add(1, 'Recent light snow — slick spots possible');
+  if (liq12 >= 0.05 && temp <= 32 && !frz12) add(temp <= 29 ? 2 : 1, 'Wet roads and below freezing — black ice possible');
+  if (precip > 0 && snow === 0 && !FRZ.has(code) && temp <= 33) add(2, 'Rain near freezing — bridges and overpasses may ice');
+  const G = S.gust;
+  if (gust >= G + 20) add(3, 'Dangerous gusts to ' + fW(gust) + ' (' + relName + ')');
+  else if (gust >= G + 10) add(2, 'Strong gusts to ' + fW(gust) + ' (' + relName + ')');
+  else if (gust >= G) add(1, 'Gusts to ' + fW(gust) + ' (' + relName + ')');
+  else if (wind >= 20) add(1, 'Steady ' + fW(wind) + ' wind (' + relName + ')');
+  if (snow24 >= 1 && gust >= 30 && temp <= 32) add(2, 'Blowing and drifting snow possible');
+  if (vis != null && vis < 0.5) add(2, 'Very low visibility (' + fVis(vis) + ')'); else if (vis != null && vis < 2) add(1, 'Reduced visibility (' + fVis(vis) + ')');
+  if (code >= 95) add(code >= 96 ? 2 : 1, 'Thunderstorms');
+  if (precip >= 0.3 && snow === 0) add(1, 'Heavy rain');
+  if (temp <= 0) add(1, 'Extreme cold (' + fT(temp) + ')');
+  if (useAlerts && r.alerts) for (const a of r.alerts) if (eta >= a.onset && eta <= a.ends && s.zones.some(z => a.ugc.has(z))) add(a.level, 'Official ' + a.event + ' in effect');
+  R.sort((a, b) => b.l - a.l);
+  out.reasons = R; out.level = R.length ? R[0].l : 0;
+  out.v = { temp, gust, wind, dir, snow, precip, code, vis, day: wx.day[i], pop: wx.pop[i], relName, i };
+  return out;
+}
+function summarize(r, sc, useAlerts) {
+  const A = r.samples.map(s => assess(r, s.d, sc.etaAt(s.d), useAlerts)), counts = [0, 0, 0, 0]; let nod = 0, worst = null;
+  for (const a of A) { if (a.level < 0) nod++; else { counts[a.level]++; if (a.level > 0 && (!worst || a.level > worst.level)) worst = a; } }
+  const level = nod === A.length ? -1 : counts[3] ? 3 : counts[2] ? 2 : counts[1] ? 1 : 0;
+  return { A, counts, nod, worst, level };
+}
+function verdict(sum, r) {
+  if (sum.level < 0) return r.wxState === 'loading' ? 'Getting forecast…' : 'No forecast yet';
+  return ['Looks good', 'Some caution', 'Hazardous stretches', 'Severe conditions'][sum.level] + (sum.nod ? ' (partial forecast)' : '');
+}
+function recompute(r) { if (!r.coords) return; r.sched = schedule(r, 0); r.sum = summarize(r, r.sched, true); }
+
+/* ---------- data loading ---------- */
+// How many earlier days (0-3, never before today) the "another day" comparison shows before the chosen date.
+function daysBack() {
+  const [y, m, d] = S.date.split('-').map(Number), t = new Date(); t.setHours(0, 0, 0, 0);
+  return Math.max(0, Math.min(3, Math.round((new Date(y, m - 1, d) - t) / 864e5)));
+}
+function wxRange() {
+  const [y, m, d] = S.date.split('-').map(Number), a = new Date(y, m - 1, d - 1 - daysBack()), lim = new Date(); lim.setDate(lim.getDate() + 15);
+  if (a > lim) return null; const b = new Date(a); b.setDate(b.getDate() + 12); return [ymd(a), ymd(b > lim ? lim : b)];
+}
+// Forecasts are kept in the browser for 45 minutes, so reloading the page doesn't re-download them.
+function idb() { return new Promise((res, rej) => { const q = indexedDB.open('tripPlannerCache', 1); q.onupgradeneeded = () => q.result.createObjectStore('wx'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+async function cacheGet(key) { try { const db = await idb(); return await new Promise(res => { const q = db.transaction('wx').objectStore('wx').get(key); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch (e) { return null; } }
+async function cachePut(key, val) {
+  try {
+    const st = (await idb()).transaction('wx', 'readwrite').objectStore('wx'); st.put(val, key);
+    const c = st.openCursor(); c.onsuccess = () => { const cur = c.result; if (cur) { if (Date.now() - cur.value.at > 3 * 3600e3) cur.delete(); cur.continue(); } };
+  } catch (e) { }
+}
+async function fetchWeather(r, force) {
+  const rg = wxRange();
+  if (!rg) { r.samples.forEach(s => s.wx = null); r.wxState = 'none'; r.wxKey = 'none'; return; }
+  r.wxState = 'loading';
+  const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + r.samples.map(s => s.lat.toFixed(3)).join(',') + '&longitude=' + r.samples.map(s => s.lon.toFixed(3)).join(',') +
+    '&hourly=temperature_2m,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,visibility,is_day,precipitation_probability' +
+    '&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timeformat=unixtime&timezone=auto&start_date=' + rg[0] + '&end_date=' + rg[1];
+  try {
+    let j = null, at = Date.now();
+    if (!force) { const c = await cacheGet(url); if (c && Date.now() - c.at < 45 * 60e3) { j = c.data; at = c.at; } }
+    if (!j) { j = await (await fetch(url)).json(); if (j.error) throw new Error(j.reason); cachePut(url, { at, data: j }); }
+    r.wxAtNew = at;
+    (Array.isArray(j) ? j : [j]).forEach((o, i) => {
+      const h = o.hourly; if (!r.samples[i] || !h) return;
+      r.samples[i].wx = { t0: h.time[0], n: h.time.length, off: o.utc_offset_seconds, tz: o.timezone, elev: o.elevation, temp: h.temperature_2m, precip: h.precipitation, snow: h.snowfall, code: h.weather_code, wind: h.wind_speed_10m, gust: h.wind_gusts_10m, dir: h.wind_direction_10m, vis: h.visibility, day: h.is_day, pop: h.precipitation_probability };
+    });
+    r.wxState = 'ok'; r.wxKey = rg.join('|'); r.wxAt = r.wxAtNew; r.wxErr = '';
+  } catch (e) { r.wxState = 'error'; r.wxErr = String(e && e.message || e); console.warn('weather', e); }
+}
+
+// Town and lodging lookups each get their own queue and a time limit, so a slow one can't hold up the other.
+const overpassQs = {};
+function overpass(q, ms, lane, stillWanted) {
+  const run = async () => {
+    let last;
+    for (const h of ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass-api.de/api/interpreter']) {
+      if (stillWanted && !stillWanted()) throw new Error('stale');
+      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
+      try { const res = await fetch(h, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal }); if (!res.ok) throw new Error('HTTP ' + res.status); return await res.json(); }
+      catch (e) { last = e; await sleep(1500); }
+      finally { clearTimeout(tm); }
+    }
+    throw last;
+  };
+  const p = (overpassQs[lane] || Promise.resolve()).then(run, run); overpassQs[lane] = p.catch(() => { }); return p;
+}
+// Towns along a route don't change, so a successful lookup is remembered in the browser and reused on later visits.
+function townsKey(pts) { return 'towns2:' + pts.map(p => p[0].toFixed(3) + ',' + p[1].toFixed(3)).join(';'); }
+async function loadTowns(r) {
+  if (r.towns && r.towns.length && !r.townsErr) return;
+  try {
+    const pts = r.thin.filter((_, i) => i % 8 === 0).map(p => p.lat.toFixed(3) + ',' + p.lon.toFixed(3)).join(',');
+    const j = await overpass('[out:json][timeout:90];node(around:10000,' + pts + ')[place~"^(city|town)$"];out body;', 45000, 'towns');
+    const towns = [];
+    for (const e of j.elements) {
+      if (!e.tags || !e.tags.name) continue;
+      let b = null, bd = 10000; for (const p of r.thin) { if (Math.abs(p.lat - e.lat) > 0.12) continue; const x = hav(p.lat, p.lon, e.lat, e.lon); if (x < bd) { bd = x; b = p; } }
+      if (b) towns.push({ name: e.tags.name, pop: parseInt(String(e.tags.population || '').replace(/\D/g, ''), 10) || (e.tags.place === 'city' ? 30000 : 3000), lat: e.lat, lon: e.lon, d: b.d });
+    }
+    towns.sort((a, b) => a.d - b.d); r.towns = towns; r.townsErr = false;
+    try { if (towns.length) localStorage.setItem(r.tKey, JSON.stringify(towns)); } catch (e) { }
+  } catch (e) { console.warn('towns', e); r.towns = r.towns || []; r.townsErr = true; }
+}
+async function loadNws(r, token) {
+  let i = 0; const worker = async () => {
+    while (i < r.samples.length) {
+      const s = r.samples[i++], key = 'nwsp:' + s.lat.toFixed(2) + ',' + s.lon.toFixed(2);
+      try {
+        let c = JSON.parse(localStorage.getItem(key) || 'null');
+        if (!c) {
+          const j = await (await fetch('https://api.weather.gov/points/' + Number(s.lat.toFixed(3)) + ',' + Number(s.lon.toFixed(3)))).json(), p = j.properties;
+          c = { st: p.relativeLocation.properties.state, z: [p.forecastZone, p.county].filter(Boolean).map(u => u.split('/').pop()) };
+          try { localStorage.setItem(key, JSON.stringify(c)); } catch (e) { }
+        }
+        s.st = c.st; s.zones = c.z;
+      } catch (e) { }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  if (token !== planToken) return;
+  scheduleRender();
+  // active alerts for every zone the route crosses
+  try {
+    const zones = [...new Set(r.samples.flatMap(s => s.zones))], alerts = [], seen = new Set();
+    for (let k = 0; k < zones.length; k += 30) {
+      const j = await (await fetch('https://api.weather.gov/alerts/active?zone=' + zones.slice(k, k + 30).join(','))).json();
+      for (const f of (j.features || [])) {
+        const p = f.properties; if (seen.has(p.id) || /cancel/i.test(p.messageType || '')) continue; seen.add(p.id);
+        const ev = p.event || '';
+        const level = /Blizzard Warning|Ice Storm Warning|Winter Storm Warning|High Wind Warning|Snow Squall|Tornado Warning|Extreme Wind/i.test(ev) ? 3
+          : /Winter Weather Advisory|Wind Advisory|Freezing|Dense Fog|Severe Thunderstorm Warning|Flash Flood Warning|Dust|Lake Effect Snow|Cold Weather|Extreme Cold|Wind Chill/i.test(ev) ? 2 : 1;
+        alerts.push({ id: p.id, event: ev, level, area: p.areaDesc || '', headline: p.headline || '', onset: Date.parse(p.onset || p.effective) / 1000, ends: Date.parse(p.ends || p.expires) / 1000, ugc: new Set((p.geocode && p.geocode.UGC) || []), instruction: p.instruction || '' });
+      }
+    }
+    r.alerts = alerts;
+  } catch (e) { console.warn('alerts', e); r.alerts = r.alerts || []; r.alertsErr = true; }
+}
+const camCache = {};
+async function loadCams(r) {
+  const states = [...new Set(r.samples.map(s => s.st).filter(Boolean))].filter(st => CAM_FEEDS[st]), cams = [];
+  for (const st of states) {
+    try {
+      if (!camCache[st]) camCache[st] = await (await fetch('https://' + CAM_FEEDS[st] + '.carsprogram.org/cameras_v1/api/cameras')).json();
+      for (const c of camCache[st]) {
+        if (!c.active || !c.location) continue;
+        const v = (c.views || []).find(x => (x.type === 'STILL_IMAGE' && x.url) || x.videoPreviewUrl); if (!v) continue;
+        const la = c.location.latitude, lo = c.location.longitude; let b = null, bd = 1800;
+        for (const p of r.thin) { if (Math.abs(p.lat - la) > 0.03 || Math.abs(p.lon - lo) > 0.04) continue; const x = hav(p.lat, p.lon, la, lo); if (x < bd) { bd = x; b = p; } }
+        if (b) cams.push({ name: c.name, lat: la, lon: lo, d: b.d, img: v.type === 'STILL_IMAGE' ? v.url : v.videoPreviewUrl, st });
+      }
+    } catch (e) { console.warn('cams', st, e); }
+  }
+  cams.sort((a, b) => a.d - b.d); r.cams = cams;
+}
+async function loadExtras(r) {
+  if (!r || !r.coords || r.extras) return; r.extras = true; const token = planToken;
+  const done = () => { if (token === planToken) { recompute(r); scheduleRender(); } };
+  loadTowns(r).then(done);
+  loadNws(r, token).then(() => { done(); return loadCams(r); }).then(done);
+}
+
+const lodging = {}, neededLodging = new Set();
+function getLodging(stop) {
+  const key = stop.lat.toFixed(2) + ',' + stop.lon.toFixed(2); neededLodging.add(key);
+  if (lodging[key]) return lodging[key];
+  const L0 = lodging[key] = { key, state: 'loading', hotels: [], camps: [] };
+  overpass('[out:json][timeout:40];nwr(around:13000,' + stop.lat.toFixed(4) + ',' + stop.lon.toFixed(4) + ')[tourism~"^(hotel|motel|caravan_site|camp_site)$"];out center tags 120;', 20000, 'lodging', () => neededLodging.has(key)).then(j => {
+    for (const e of j.elements) {
+      const t = e.tags || {}, la = e.lat || (e.center && e.center.lat), lo = e.lon || (e.center && e.center.lon); if (!t.name || la == null) continue;
+      if (L0.hotels.concat(L0.camps).some(x => x.name === t.name)) continue;
+      const it = { name: t.name, lat: la, lon: lo, dist: hav(stop.rlat, stop.rlon, la, lo), phone: t.phone || t['contact:phone'] || '' };
+      (t.tourism === 'hotel' || t.tourism === 'motel' ? L0.hotels : L0.camps).push(it);
+    }
+    L0.hotels.sort((a, b) => a.dist - b.dist); L0.camps.sort((a, b) => a.dist - b.dist); L0.state = 'ok'; scheduleRender();
+  }).catch(e => { if (e && e.message === 'stale') { delete lodging[key]; return; } L0.state = 'error'; scheduleRender(); });
+  return L0;
+}
+
+async function geocode(q) {
+  try {
+    const j = await (await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&countrycodes=us,ca&q=' + encodeURIComponent(q))).json();
+    if (j[0]) { const a = j[0].address || {}, nm = a.city || a.town || a.village || a.hamlet || a.county || j[0].name; const st = (a['ISO3166-2-lvl4'] || '').split('-')[1] || a.state || ''; return { name: nm + (st ? ', ' + st : ''), lat: +j[0].lat, lon: +j[0].lon }; }
+  } catch (e) { }
+  try {
+    const j = await (await fetch('https://photon.komoot.io/api/?limit=1&q=' + encodeURIComponent(q))).json(), f = j.features && j.features[0];
+    if (f) return { name: f.properties.name + (f.properties.state ? ', ' + f.properties.state : ''), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] };
+  } catch (e) { }
+  return null;
+}
+
+async function loadRoute(def, token) {
+  const pts = [[S.from.lat, S.from.lon], ...def.vias.map(v => [v[1], v[2]]), [S.to.lat, S.to.lon]];
+  let r;
+  try {
+    r = buildRoute(def, await osrm(pts)); r.tKey = townsKey(pts);
+    try { const c = JSON.parse(localStorage.getItem(r.tKey) || 'null'); if (Array.isArray(c) && c.length) r.towns = c; } catch (e) { }
+  } catch (e) { r = Object.assign({}, def, { failed: true }); }
+  if (token !== planToken) return;
+  const i = routes.findIndex(x => x.id === def.id); if (i >= 0) routes[i] = r; else routes.push(r);
+  if (r.coords) {
+    const direct = routes.find(x => x.id === 'direct' && x.coords);
+    if (def.id !== 'direct' && def.id !== 'custom' && direct && Math.abs(r.total - direct.total) / direct.total < 0.005) { routes = routes.filter(x => x !== r); scheduleRender(); return; }
+    recompute(r); fitPending = true; scheduleRender();
+    if (sel() === r) loadExtras(r);
+    fetchWeather(r).then(() => { if (token === planToken) { recompute(r); scheduleRender(); } });
+  } else scheduleRender();
+}
+async function planAll() {
+  const token = ++planToken; save(); lastRefresh = Date.now();
+  const defs = activeDefs(); routes = defs.map(d => Object.assign({}, d, { pending: true }));
+  if (!defs.some(d => d.id === S.selected)) S.selected = 'direct';
+  fitPending = true; setStatus('Finding routes…'); scheduleRender();
+  for (const def of defs) { if (token !== planToken) return; await loadRoute(def, token); await sleep(900); }
+  if (token === planToken) { setStatus(''); loadExtras(sel()); }
+}
+function refreshWeather() {
+  const token = planToken, rg = wxRange(), key = rg ? rg.join('|') : 'none';
+  for (const r of routes) if (r.coords) { recompute(r); if (r.wxKey !== key) fetchWeather(r).then(() => { if (token === planToken) { recompute(r); scheduleRender(); } }); }
+  scheduleRender();
+}
+function recomputeAll() { save(); routes.forEach(recompute); scheduleRender(); }
+function setStatus(t) { $('status').textContent = t; }
+
+/* ---------- map ---------- */
+const map = L.map('map', { preferCanvas: true }).setView([38.8, -95.5], 5);
+// OpenStreetMap's and CARTO's tile servers refuse pages opened from a file, so use Esri, with the USGS map as a backup.
+const baseTiles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: 'Tiles &copy; Esri' }).addTo(map);
+let tileErrors = 0;
+baseTiles.on('tileerror', () => {
+  if (++tileErrors !== 4) return;
+  map.removeLayer(baseTiles);
+  L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, maxNativeZoom: 16, attribution: 'Map: USGS' }).addTo(map).bringToBack();
+});
+const otherLayer = L.layerGroup().addTo(map), selLayer = L.layerGroup().addTo(map), camLayer = L.layerGroup().addTo(map), routeWindLayer = L.layerGroup().addTo(map);
+let radarLayer = null, sampleMarkers = [];
+const emo = (e, sz) => L.divIcon({ html: '<span class="emo" style="font-size:' + (sz || 20) + 'px">' + e + '</span>', className: '', iconSize: [24, 24], iconAnchor: [12, 12] });
+
+function renderMap() {
+  otherLayer.clearLayers(); selLayer.clearLayers(); camLayer.clearLayers(); sampleMarkers = [];
+  const r = sel();
+  for (const o of routes) if (o.coords && o !== r) L.polyline(o.coords, { color: '#6b7a90', weight: 4, opacity: .55, smoothFactor: 2 }).bindTooltip(o.name + ' route — click to select', { sticky: true }).on('click', () => selectRoute(o.id)).addTo(otherLayer);
+  if (!r || !r.coords) return;
+  L.polyline(r.coords, { color: '#1b2a3a', weight: 9, opacity: .55, smoothFactor: 1.5, interactive: false }).addTo(selLayer);
+  const A = r.sum.A;
+  for (let i = 0; i < r.samples.length - 1; i++) {
+    const a = A[i].level, b = A[i + 1].level, l = Math.max(a, b);
+    L.polyline(r.coords.slice(r.samples[i].idx, r.samples[i + 1].idx + 1), { color: col(l), weight: 5.5, opacity: 1, smoothFactor: 1.5, interactive: false }).addTo(selLayer);
+  }
+  r.samples.forEach((s, i) => {
+    const mk = L.circleMarker([s.lat, s.lon], { radius: 6.5, color: '#fff', weight: 2, fillColor: col(A[i].level), fillOpacity: 1 }).bindPopup(() => popupHtml(r, A[i]), { maxWidth: 360 }).addTo(selLayer);
+    sampleMarkers.push(mk);
+  });
+  L.marker([S.from.lat, S.from.lon], { icon: emo('🚙', 24) }).bindTooltip('Start: ' + S.from.name).addTo(selLayer);
+  L.marker([S.to.lat, S.to.lon], { icon: emo('🏁', 24) }).bindTooltip('Destination: ' + S.to.name).addTo(selLayer);
+  r.sched.days.forEach(d => { if (d.stop) L.marker([d.stop.rlat, d.stop.rlon], { icon: emo('🛏️', 24), zIndexOffset: 500 }).bindTooltip('Night ' + (d.k + 1) + ': ' + d.stop.name).addTo(selLayer); });
+  if ($('showCams').checked && r.cams) for (const c of r.cams) L.marker([c.lat, c.lon], { icon: emo('📷', 13), zIndexOffset: -500 }).bindPopup(() => '<div class="campop" style="width:300px"><b>' + esc(c.name) + '</b><img src="' + esc(c.img) + '" alt="Road camera image"><div class="rs">Latest image from ' + esc(STATE_SITES[c.st][0]) + ' DOT. <a target="_blank" rel="noopener" href="' + STATE_SITES[c.st][1] + '">More cameras</a></div></div>', { maxWidth: 320 }).addTo(camLayer);
+  renderRouteWind();
+  if (fitPending) { const b = L.latLngBounds([]); routes.forEach(o => o.coords && b.extend(L.polyline(o.coords).getBounds())); if (b.isValid()) { map.fitBounds(b, { padding: [20, 20] }); fitPending = false; } }
+}
+/* ---------- wind arrows ---------- */
+// Arrow points the way the wind is blowing; bigger and redder means stronger gusts (relative to the chosen comfort level).
+function windIcon(dir, gust) {
+  const G = S.gust, c = gust >= G + 20 ? COL[3] : gust >= G + 10 ? COL[2] : gust >= G ? COL[1] : '#2f6db5', sz = Math.round(Math.max(12, Math.min(48, 12 + (gust - 10) * 1.15)));
+  return L.divIcon({ className: '', iconSize: [sz, sz], iconAnchor: [sz / 2, sz / 2], html: '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" style="transform:rotate(' + Math.round(dir + 180) + 'deg);display:block"><path d="M12 1.5 L18.5 11 H14.2 V22.5 H9.8 V11 H5.5 Z" fill="' + c + '" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>' });
+}
+function renderRouteWind() {
+  routeWindLayer.clearLayers();
+  const r = sel(); if (!$('showRouteWind').checked || !r || !r.coords || !r.sum) return;
+  // keep arrows about 36+ pixels apart so they stay readable when zoomed out
+  const px = 25 * MI / (156543 * Math.cos(rad(map.getCenter().lat)) / Math.pow(2, map.getZoom())), step = Math.max(1, Math.ceil(36 / px));
+  r.samples.forEach((s, i) => { const a = r.sum.A[i]; if (i % step === 0 && a.v) L.marker([s.lat, s.lon], { icon: windIcon(a.v.dir, a.v.gust), zIndexOffset: 300 }).bindTooltip('Gusts ' + fW(a.v.gust) + ', steady ' + fW(a.v.wind) + ', from the ' + compass(a.v.dir) + ' (' + a.v.relName + ') — ' + fmt(a.eta, s.wx ? s.wx.tz : null, 'dt')).on('click', () => sampleMarkers[i] && sampleMarkers[i].openPopup()).addTo(routeWindLayer); });
+}
+function timeCtl() { $('radarCtl').style.display = $('showRadar').checked ? 'flex' : 'none'; }
+map.on('zoomend', renderRouteWind);
+
+function windTxt(v) { return fW(v.wind) + ', gusts ' + uW(v.gust) + ' from ' + compass(v.dir); }
+function popupHtml(r, a) {
+  const s = r.samples[a.si], tz = s.wx ? s.wx.tz : null;
+  let h = '<div class="pop"><h4>' + esc(placeAt(r, s.d)) + '</h4><div class="rs">' + MK() + miles(s.d) + (s.wx ? ' · elevation ' + fElev(s.wx.elev) : '') + '<br>You\'d be here about <b>' + fmt(a.eta, tz, 'dt') + '</b></div>';
+  if (!a.v) return h + '<p>No forecast available for that time yet' + (r.wxState === 'loading' ? ' (still loading)' : ' — forecasts only go about 2 weeks out') + '.</p></div>';
+  const ic = wxIcon(a.v.code, a.v.day);
+  h += '<p style="margin:6px 0"><span class="pill" style="background:' + col(a.level) + '">' + LNAME[a.level] + '</span> ' + ic[0] + ' ' + ic[1] + ', ' + fT(a.v.temp) + '<br>Wind ' + windTxt(a.v) + ' (' + a.v.relName + ')</p>';
+  if (a.reasons.length) h += '<ul style="margin:4px 0;padding-left:18px">' + a.reasons.map(x => '<li style="color:' + col(x.l) + '"><span style="color:#1f2933">' + esc(x.t) + '</span></li>').join('') + '</ul>';
+  h += '<table><tr><th>Time</th><th></th><th>Temp</th><th>Gusts</th><th>Rain</th><th>Snow</th></tr>';
+  const wx = s.wx;
+  for (let j = Math.max(0, a.v.i - 3); j <= Math.min(wx.n - 1, a.v.i + 4); j++) {
+    if (wx.temp[j] == null) continue;
+    h += '<tr' + (j === a.v.i ? ' class="now"' : '') + '><td>' + fmt(wx.t0 + j * 3600, tz, 'h') + '</td><td>' + wxIcon(wx.code[j], wx.day[j])[0] + '</td><td>' + uT(wx.temp[j]) + '°</td><td>' + uW(wx.gust[j] || 0) + '</td><td>' + ((wx.precip[j] || 0) - 0 > 0 && !(wx.snow[j] > 0) ? fRain(wx.precip[j]) : '–') + '</td><td>' + (wx.snow[j] > 0 ? fSnow(wx.snow[j]) : '–') + '</td></tr>';
+  }
+  return h + '</table><div style="margin-top:6px"><a target="_blank" rel="noopener" href="https://forecast.weather.gov/MapClick.php?lat=' + s.lat.toFixed(4) + '&lon=' + s.lon.toFixed(4) + '">Full National Weather Service forecast for this spot</a></div></div>';
+}
+let radarInit = null, radarSeq = 0;
+// Slider at 0 shows the latest real radar image; 1-16 show the HRRR model's simulated radar for that many hours from now.
+async function toggleRadar() {
+  const seq = ++radarSeq, on = $('showRadar').checked, h = +$('radarH').value, lbl = $('radarLbl');
+  if (radarLayer) { map.removeLayer(radarLayer); radarLayer = null; }
+  timeCtl();
+  if (!on) return;
+  try {
+    let layer;
+    if (h === 0) {
+      lbl.textContent = 'Now (latest radar image) — drag right for the forecast';
+      const j = await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json(), f = j.radar.past[j.radar.past.length - 1];
+      layer = L.tileLayer(j.host + f.path + '/256/{z}/{x}/{y}/2/1_1.png', { opacity: .6, maxNativeZoom: 7, zIndex: 5, attribution: 'Radar: RainViewer' });
+    } else {
+      if (!radarInit || Date.now() - radarInit.at > 30 * 60e3) {
+        const j = await (await fetch('https://mesonet.agron.iastate.edu/data/gis/images/4326/hrrr/refd_0060.json')).json();
+        radarInit = { t: Date.parse(j.model_init_utc), at: Date.now() };
+      }
+      const want = Date.now() + h * 3600e3, mins = Math.max(60, Math.min(1080, Math.round((want - radarInit.t) / 3600e3) * 60)), valid = radarInit.t + mins * 60e3;
+      lbl.textContent = 'Forecast for ' + new Date(valid).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', timeZoneName: 'short' }) + ' (computer model, your clock\'s time zone)';
+      layer = L.tileLayer('https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/hrrr::REFD-F' + String(mins).padStart(4, '0') + '-0/{z}/{x}/{y}.png', { opacity: .6, maxNativeZoom: 8, zIndex: 5, attribution: 'Forecast radar: HRRR via Iowa Environmental Mesonet' });
+    }
+    if (seq !== radarSeq) return;
+    radarLayer = layer.addTo(map);
+  } catch (e) { if (seq === radarSeq) lbl.textContent = 'Sorry, radar for that time isn\'t available right now.'; }
+}
+
+/* ---------- rendering ---------- */
+let renderQueued = false;
+function scheduleRender() { if (renderQueued) return; renderQueued = true; requestAnimationFrame(() => { renderQueued = false; renderAll(); }); }
+function renderNote() {
+  const r = sel(), el = $('loadNote'); if (!r || !r.coords) { el.style.display = 'none'; return; }
+  const w = [];
+  if (r.wxState === 'loading') w.push('the weather forecast');
+  if (r.towns === null) w.push('towns for overnight stops');
+  if (r.alerts === null || r.alertsLoading) w.push('official weather alerts');
+  if (routes.some(o => o.pending)) w.push('the other routes');
+  else if (routes.some(o => o !== r && o.coords && o.wxState === 'loading')) w.push('forecasts for the other routes');
+  el.style.display = ''; el.className = 'note' + (w.length || r.townsErr ? '' : ' blue');
+  el.innerHTML = !w.length && r.townsErr ? '⚠️ <b>The list of towns couldn\'t be loaded, so the overnight stops below are approximate</b> (placed by driving time, not at a town). The ratings may shift a little once it loads. <button class="small" id="retryTowns">Try again</button>'
+    : w.length ? '⏳ <b>Still loading ' + w.join(', ') + '.</b> The ratings below can change for a few more seconds.'
+    : '✅ Everything is loaded.' + (r.wxAt ? ' Forecast last updated at ' + new Date(r.wxAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '.' : '') + ' It refreshes by itself every hour while this page is open. <button class="small" id="refreshNow">Refresh now</button>';
+}
+let lastRefresh = Date.now();
+function refreshNow() {
+  lastRefresh = Date.now(); const token = planToken, done = r => () => { if (token === planToken) { recompute(r); scheduleRender(); } };
+  for (const r of routes) if (r.coords) fetchWeather(r, true).then(done(r));
+  const s = sel(); if (s && s.coords && s.alerts !== null) { s.alertsLoading = true; loadNws(s, token).then(() => { s.alertsLoading = false; done(s)(); }); }
+  scheduleRender();
+}
+setInterval(() => { if (!document.hidden && Date.now() - lastRefresh > 60 * 60e3) refreshNow(); }, 60e3);
+function renderAll() { renderNote(); renderCards(); renderMap(); renderLeave(); renderAlerts(); renderTimeline(); renderStates(); renderVias(); }
+
+function renderCards() {
+  const cur = sel();
+  $('routes').innerHTML = routes.map(r => {
+    if (r.pending) return '<div class="rcard"><div class="nm">' + esc(r.name) + '</div><div class="via">' + esc(r.desc) + '</div><div class="nums">Finding route…</div></div>';
+    if (r.failed) return '<div class="rcard"><div class="nm">' + esc(r.name) + '</div><div class="via">' + esc(r.desc) + '</div><div class="err">Couldn\'t find this route right now.</div></div>';
+    const sm = r.sum, sc = r.sched, w = sm.worst, tzE = tzAt(r, r.total).tz;
+    return '<button class="rcard' + (r === cur ? ' sel' : '') + '" data-route="' + r.id + '"><div class="nm">' + esc(r.name) + '</div><div class="via">' + esc(r.desc) + (r.roads ? ' <span style="opacity:.8">(' + esc(r.roads) + ')</span>' : '') + '</div>' +
+      '<div class="nums"><b>' + miles(r.total) + ' ' + DU() + '</b> · ' + sc.days.length + (sc.days.length > 1 ? ' days' : ' day') + ' · ' + fmtDur(sc.drive) + ' driving<br>Arrive ' + fmt(sc.arrive, tzE, 'dt') + '</div>' +
+      '<div class="strip">' + sm.A.map(a => '<i style="background:' + col(a.level) + '"></i>').join('') + '</div>' +
+      '<span class="pill" style="background:' + col(sm.level) + '">' + verdict(sm, r) + '</span>' +
+      (w ? '<div class="worst">Worst: ' + esc(w.reasons[0].t) + ' — ' + esc(placeAt(r, w.d)) + ', ' + fmt(w.eta, tzAt(r, w.d).tz, 'dt') + '</div>' : '') +
+      (r.note ? '<div class="worst">⛰ ' + esc(r.note) + '</div>' : '') + '</button>';
+  }).join('');
+}
+function renderVias() {
+  $('viaList').innerHTML = S.customVias.length ? 'My route goes through: ' + S.customVias.map((v, i) => esc(v.name) + ' <button class="small" data-rmvia="' + i + '" title="Remove">✕</button>').join(' ') : '';
+}
+function renderLeave() {
+  const r = sel(); if (!r || !r.coords || r.wxState !== 'ok') { $('leaveCard').style.display = 'none'; return; }
+  $('leaveCard').style.display = '';
+  let h = '';
+  const n0 = -daysBack();
+  for (let n = n0; n < n0 + 7; n++) {
+    const sc = schedule(r, n), sm = n === 0 ? r.sum : summarize(r, sc, false), w = sm.worst, tz = tzAt(r, 0).tz;
+    h += '<button class="chip' + (n === 0 ? ' cur' : '') + '" data-shift="' + n + '"><b>' + fmt(sc.days[0].startEpoch, tz, 'd') + '</b>' + (n === 0 ? ' (current plan)' : '') + '<br><span class="pill" style="background:' + col(sm.level) + '">' + verdict(sm, r) + '</span>' +
+      '<div class="rs">' + (sm.level < 0 ? 'Too far out to forecast' : w ? esc(w.reasons[0].t.split(' — ')[0]) + ', ' + esc(placeAt(r, w.d)) : 'No problems in the forecast') + '</div></button>';
+  }
+  $('leave').innerHTML = h;
+}
+function renderAlerts() {
+  const r = sel(), el = $('alerts'); if (!r || !r.coords || !r.alerts) { el.innerHTML = ''; return; }
+  if (!r.alerts.length) { el.innerHTML = '<div class="card"><h2>Official weather alerts</h2><div style="font-size:13.5px">✅ ' + (r.alertsErr ? 'Couldn\'t check National Weather Service alerts right now.' : 'No National Weather Service alerts are active along this route right now.') + '</div></div>'; return; }
+  const items = r.alerts.map(a => {
+    const hit = r.samples.map((s, i) => ({ s, a: r.sum.A[i] })).filter(x => x.s.zones.some(z => a.ugc.has(z)));
+    const during = hit.filter(x => x.a.eta >= a.onset && x.a.eta <= a.ends);
+    return { a, hit, during };
+  }).sort((x, y) => (y.during.length ? 10 : 0) + y.a.level - (x.during.length ? 10 : 0) - x.a.level);
+  const one = it => {
+    const a = it.a, p = it.hit[0], tz = p ? tzAt(r, p.s.d).tz : null;
+    return '<div class="alert" style="border-color:' + col(it.during.length ? a.level : -1) + '"><b>' + esc(a.event) + '</b> — ' + (p ? esc(placeAt(r, p.s.d)) + (it.hit.length > 1 ? ' to ' + esc(placeAt(r, it.hit[it.hit.length - 1].s.d)) : '') : esc(a.area.slice(0, 80))) +
+      '<div class="rs">In effect ' + fmt(a.onset, tz, 'dt') + ' until ' + fmt(a.ends, tz, 'dt') + '. ' + (it.during.length ? '<b style="color:' + col(a.level) + '">Active when you\'d drive through (about ' + fmt(it.during[0].a.eta, tz, 'dt') + ').</b>' : 'Expected to be over (or not started) when you pass.') + '</div></div>';
+  };
+  const act = items.filter(i => i.during.length), rest = items.filter(i => !i.during.length);
+  el.innerHTML = '<div class="card"><h2>Official weather alerts (National Weather Service)</h2>' + (act.length ? act.map(one).join('') : '<div style="font-size:13.5px">✅ None of the current alerts overlap with the time you\'d be driving through.</div>') +
+    (rest.length ? '<details' + (openSet.has('alr') ? ' open' : '') + ' data-id="alr"><summary>' + rest.length + ' other alert' + (rest.length > 1 ? 's' : '') + ' along the route at other times</summary>' + rest.map(one).join('') + '</details>' : '') + '</div>';
+}
+function renderStates() {
+  const r = sel(); if (!r || !r.coords) return;
+  const sts = [...new Set(r.samples.map(s => s.st).filter(Boolean))]; $('statesCard').style.display = sts.length ? '' : 'none';
+  $('states').innerHTML = sts.map(st => { const x = STATE_SITES[st]; return x ? '<a target="_blank" rel="noopener" href="' + x[1] + '">' + x[0] + ' road conditions ↗</a>' : '<a target="_blank" rel="noopener" href="https://www.google.com/search?q=' + st + '+511+road+conditions">' + st + ' road conditions ↗</a>'; }).join('');
+}
+
+const openSet = new Set();
+function rowHtml(r, a, label) {
+  const tz = tzAt(r, a.d).tz;
+  if (!a.v) return '<tr class="row" data-si="' + a.si + '"><td class="lv">' + fmt(a.eta, tz, 't') + '</td><td>' + esc(label) + '</td><td colspan="4" class="rs">No forecast for this time yet</td></tr>';
+  const v = a.v, ic = wxIcon(v.code, v.day);
+  const pr = v.snow > 0 ? '🌨 ' + fSnow(v.snow) + ' snow/hr' : v.precip > 0 ? (v.precip < 0.005 ? 'trace of rain' : fRain(v.precip) + ' rain/hr') : (v.pop >= 30 ? v.pop + '% chance' : '–');
+  return '<tr class="row" data-si="' + a.si + '"><td class="lv" style="border-left-color:' + col(a.level) + '; white-space:nowrap">' + fmt(a.eta, tz, 't') + '</td><td>' + esc(label) + '</td>' +
+    '<td style="white-space:nowrap">' + ic[0] + ' ' + fT(v.temp) + (v.day ? '' : ' <span title="After dark">🌑</span>') + '</td>' +
+    '<td style="white-space:nowrap">' + fW(v.gust) + ' ' + compass(v.dir) + '<div class="rs">' + v.relName + '</div></td><td style="white-space:nowrap">' + pr + '</td>' +
+    '<td><span class="pill" style="background:' + col(a.level) + '">' + LNAME[a.level] + '</span>' + (a.reasons.length ? '<div class="rs">' + a.reasons.slice(0, 2).map(x => esc(x.t)).join('; ') + '</div>' : '') + '</td></tr>';
+}
+function overnight(r, day, next) {
+  const s = r.samples[nearestSample(r, day.endD)], wx = s.wx; if (!wx) return null;
+  const i0 = Math.round((day.endEpoch - wx.t0) / 3600), i1 = Math.round((next.startEpoch - wx.t0) / 3600);
+  let lo = Infinity, g = 0, sn = 0, pr = 0, n = 0;
+  for (let i = Math.max(0, i0); i <= Math.min(wx.n - 1, i1); i++) { if (wx.temp[i] == null) continue; n++; lo = Math.min(lo, wx.temp[i]); g = Math.max(g, wx.gust[i] || 0); sn += wx.snow[i] || 0; pr += wx.precip[i] || 0; }
+  if (!n) return null;
+  let lvl = 0, why = [];
+  if (lo <= 20) { lvl = 2; why.push('a hard freeze (trailer water lines and tanks can freeze)'); } else if (lo <= 32) { lvl = 1; why.push('below-freezing temperatures (protect the trailer\'s water lines)'); }
+  if (sn >= 1) { lvl = 2; why.push('snow'); } else if (sn > 0) { lvl = Math.max(lvl, 1); why.push('some snow'); }
+  if (g >= 40) { lvl = 2; why.push('very strong wind'); } else if (g >= 30) { lvl = Math.max(lvl, 1); why.push('gusty wind'); }
+  return { lo, g, sn, pr, lvl, text: lvl === 2 ? '🏨 Hotel strongly recommended — expect ' + why.join(', ') + '.' : lvl === 1 ? '🏨 Hotel recommended — expect ' + why.join(', ') + '.' : '🏕 Camping in the trailer looks reasonable tonight. Many campgrounds close for winter, so call ahead.' };
+}
+function nightHtml(r, day, next) {
+  const sp = speed(r), st = stateAt(r, day.endD), nm = day.stop.name + (day.stop.town && st ? ', ' + st : ''), tz = tzAt(r, day.endD).tz;
+  const opts = (r.towns || []).filter(t => { const dr = sp.tAt(t.d) - sp.tAt(day.startD); return dr >= 2 * 3600 && dr <= (S.maxH + 4) * 3600 && t.d < r.total - 5 * MI; });
+  let h = '<div class="night"><h3>🛏️ Night ' + (day.k + 1) + ': ' + esc(nm) + '</h3><div class="grid"><div><label>Stop for the night in</label><select data-stop="' + day.k + '"><option value="">Automatic (about ' + S.maxH + ' hours of driving)</option>' +
+    opts.map(t => '<option value="' + t.d + '"' + (!day.auto && Math.abs(t.d - day.endD) < 1 ? ' selected' : '') + '>' + esc(t.name) + ' — ' + fmtDur(sp.tAt(t.d) - sp.tAt(day.startD)) + ' driving, ' + miles(t.d - day.startD) + ' ' + DU() + '</option>').join('') + '</select>' +
+    (r.towns === null ? '<div class="hint">Finding towns along the route…</div>' : !opts.length ? '<div class="hint">' + (r.townsErr ? 'Couldn\'t load the list of towns right now.' : 'No towns found in range.') + '</div>' : '') + '</div>' +
+    '<div><label>Then leave</label><select data-extra="' + day.k + '"><option value="0">The next morning</option><option value="1"' + (day.extra === 1 ? ' selected' : '') + '>Wait 1 extra day</option><option value="2"' + (day.extra === 2 ? ' selected' : '') + '>Wait 2 extra days</option><option value="3"' + (day.extra === 3 ? ' selected' : '') + '>Wait 3 extra days</option></select></div></div>';
+  const on = overnight(r, day, next);
+  if (on) h += '<div class="note' + (on.lvl === 2 ? ' red' : on.lvl === 0 ? ' blue' : '') + '" style="margin:4px 0 8px">' + on.text + '<div class="rs">While stopped: low ' + fT(on.lo) + ', gusts up to ' + fW(on.g) + (on.sn > 0 ? ', about ' + fSnow(on.sn) + ' of snow' : on.pr > 0.01 ? ', ' + fRain(on.pr) + ' of rain' : ', dry') + '.</div></div>';
+  const lg = getLodging(day.stop), g = it => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(it.name + ' ' + nm);
+  const li = it => '<li><a target="_blank" rel="noopener" href="' + g(it) + '">' + esc(it.name) + '</a> <span class="rs">' + fD1(it.dist) + ' from the highway' + (it.phone ? ' · ' + esc(it.phone) : '') + '</span></li>';
+  h += '<div class="lodg"><div><b>Hotels &amp; motels</b>' + (lg.state === 'loading' ? '<div class="rs">Looking…</div>' : lg.state === 'error' ? '<div class="rs">Couldn\'t load the list right now. <button class="small" data-relodge="' + lg.key + '">Try again</button> or use the search links below.</div>' : lg.hotels.length ? '<ul>' + lg.hotels.slice(0, 7).map(li).join('') + '</ul>' : '<div class="rs">None listed nearby — try a bigger town.</div>') + '</div>' +
+    '<div><b>RV parks &amp; campgrounds</b>' + (lg.state === 'loading' ? '<div class="rs">Looking…</div>' : lg.state === 'error' ? '' : lg.camps.length ? '<ul>' + lg.camps.slice(0, 6).map(li).join('') + '</ul>' : '<div class="rs">None listed nearby.</div>') + '</div></div>';
+  const q = encodeURIComponent(nm);
+  h += '<div class="links" style="font-size:13px;margin-top:8px"><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/hotels+near+' + q + '">Search hotels on Google Maps ↗</a><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/hotels+with+truck+or+trailer+parking+near+' + q + '">Hotels with trailer parking ↗</a><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/rv+parks+near+' + q + '">RV parks ↗</a></div>' +
+    '<div style="margin-top:8px"><button class="small" data-startfrom="' + day.k + '" title="Use this once you\'ve arrived, to re-plan the rest of the trip from here">I\'m here now — plan the rest of the trip from ' + esc(day.stop.name) + '</button></div></div>';
+  return h;
+}
+function renderTimeline() {
+  neededLodging.clear();
+  const r = sel(), el = $('timeline');
+  if (!r) { el.innerHTML = ''; return; }
+  if (!r.coords) { el.innerHTML = '<div class="card">' + (r.failed ? 'Sorry — the route couldn\'t be found. Check the start and destination, or try again in a minute.' : 'Finding the route…') + '</div>'; return; }
+  const sc = r.sched; let h = '';
+  if (r.wxState === 'none') h += '<div class="note">That departure date is too far away for a weather forecast (forecasts reach about 2 weeks ahead). The route and stops below are still correct.</div>';
+  if (r.wxState === 'error') h += '<div class="note red">' + (/limit/i.test(r.wxErr || '') ? 'The free weather service has reached its hourly limit for this internet connection (too many reloads in a short time). The forecast will come back by itself within the hour — no need to keep reloading.' : 'The weather forecast couldn\'t be loaded. Check your internet connection and reload the page.') + '</div>';
+  sc.days.forEach((day, di) => {
+    const tzS = tzAt(r, day.startD).tz, tzE = tzAt(r, day.endD).tz, endName = day.final ? S.to.name : day.stop.name + (day.stop.town && stateAt(r, day.endD) ? ', ' + stateAt(r, day.endD) : '');
+    const pv = sc.days[di - 1], startName = di === 0 ? S.from.name : pv.stop.name + (pv.stop.town && stateAt(r, pv.endD) ? ', ' + stateAt(r, pv.endD) : '');
+    const rows = [assess(r, day.startD, day.startEpoch, true)];
+    r.samples.forEach((s, i) => { if (s.d > day.startD + 6 * MI && s.d < day.endD - 6 * MI) rows.push(r.sum.A[i]); });
+    rows.push(assess(r, day.endD, day.endEpoch, true));
+    const lv = Math.max(...rows.map(a => a.level)), dark = rows.slice(1).find(a => a.v && !a.v.day), bad = rows.filter(a => a.level >= 2);
+    h += '<div class="card day"><div class="dayhead" style="border-top:5px solid ' + col(lv) + '"><div><h3>Day ' + (di + 1) + ' — ' + fmt(day.startEpoch, tzS, 'd') + ': ' + esc(startName) + ' → ' + esc(endName) + '</h3>' +
+      '<div class="sub">Leave ' + fmt(day.startEpoch, tzS, 't') + ' · arrive about ' + fmt(day.endEpoch, tzE, 't') + ' · ' + miles(day.endD - day.startD) + ' ' + DU() + ' · ' + fmtDur(day.drive) + ' driving' + (S.brk ? ' + ' + fmtDur(day.drive * S.brk / 120) + ' of breaks' : '') + '</div></div>' +
+      '<span class="pill" style="background:' + col(lv) + ';font-size:13.5px;padding:3px 12px">' + (lv < 0 ? 'No forecast yet' : LNAME[lv]) + '</span></div><div class="daybody">';
+    if (bad.length) h += '<div class="note' + (lv === 3 ? ' red' : '') + '"><b>' + (lv === 3 ? 'Serious concerns today:' : 'Watch out for:') + '</b> ' + [...new Set(bad.flatMap(a => a.reasons.filter(x => x.l >= 2).map(x => x.t.split(' — ')[0].replace(/\s*\(.*?\)/, ''))))].slice(0, 4).map(esc).join('; ') + ' — from ' + esc(placeAt(r, bad[0].d)) + ' (' + fmt(bad[0].eta, tzAt(r, bad[0].d).tz, 't') + ')' + (bad.length > 1 ? ' to ' + esc(placeAt(r, bad[bad.length - 1].d)) + ' (' + fmt(bad[bad.length - 1].eta, tzAt(r, bad[bad.length - 1].d).tz, 't') + ')' : '') + '.' + (lv === 3 ? ' Consider waiting a day or choosing another route.' : '') + '</div>';
+    if (dark) h += '<div class="note blue">🌑 Part of this drive is in the dark (around ' + fmt(dark.eta, tzAt(r, dark.d).tz, 't') + ', ' + esc(placeAt(r, dark.d)) + '). Leave earlier or stop sooner to stay in daylight.</div>';
+    h += '<table class="st"><tr><th>Time</th><th>Where</th><th>Weather</th><th>Wind gusts</th><th>Rain / snow</th><th>Road outlook</th></tr>' + rows.map((a, i) => rowHtml(r, a, i === 0 ? startName + ' (start)' : i === rows.length - 1 ? endName + ' (arrive)' : placeAt(r, a.d))).join('') + '</table>';
+    const cams = (r.cams || []).filter(c => c.d >= day.startD && c.d <= day.endD), id = 'cam' + di;
+    if (cams.length) {
+      const pick = cams.length <= 12 ? cams : Array.from({ length: 12 }, (_, i) => cams[Math.round(i * (cams.length - 1) / 11)]);
+      h += '<details data-id="' + id + '"' + (openSet.has(id) ? ' open' : '') + '><summary>📷 Live road cameras on this stretch (' + cams.length + ')</summary>' + (openSet.has(id) ? '<div class="cams">' + pick.map(c => '<figure><a target="_blank" rel="noopener" href="' + esc(c.img) + '"><img loading="lazy" src="' + esc(c.img) + '" alt=""></a>' + esc(c.name) + '</figure>').join('') + '</div><div class="hint">Showing ' + pick.length + ' spread along the day\'s drive. All ' + cams.length + ' are on the map (📷).</div>' : '') + '</details>';
+    }
+    if (!day.final) h += nightHtml(r, day, sc.days[di + 1]);
+    h += '</div></div>';
+  });
+  el.innerHTML = h;
+}
+
+/* ---------- events ---------- */
+function selectRoute(id) { S.selected = id; save(); loadExtras(sel()); scheduleRender(); }
+$('routes').addEventListener('click', e => { const b = e.target.closest('[data-route]'); if (b) selectRoute(b.dataset.route); });
+$('leave').addEventListener('click', e => {
+  const b = e.target.closest('[data-shift]'); if (!b || b.dataset.shift === '0') return;
+  const [y, m, d] = S.date.split('-').map(Number); S.date = ymd(new Date(y, m - 1, d + +b.dataset.shift)); $('date').value = S.date; save(); refreshWeather();
+});
+$('loadNote').addEventListener('click', e => {
+  if (e.target.id === 'refreshNow') refreshNow();
+  if (e.target.id === 'retryTowns') { const r = sel(), token = planToken; r.townsErr = false; r.towns = null; scheduleRender(); loadTowns(r).then(() => { if (token === planToken) { recompute(r); scheduleRender(); } }); }
+});
+$('timeline').addEventListener('click', e => {
+  const rl = e.target.closest('[data-relodge]'); if (rl) { delete lodging[rl.dataset.relodge]; scheduleRender(); return; }
+  const sf = e.target.closest('[data-startfrom]');
+  if (sf) {
+    const r = sel(), day = r.sched.days[+sf.dataset.startfrom], next = r.sched.days[day.k + 1], tz = tzAt(r, day.endD), loc = new Date((next.startEpoch + tz.off) * 1000);
+    S.from = { name: day.stop.name + (day.stop.town && stateAt(r, day.endD) ? ', ' + stateAt(r, day.endD) : ''), lat: day.stop.rlat, lon: day.stop.rlon };
+    S.date = loc.getUTCFullYear() + '-' + String(loc.getUTCMonth() + 1).padStart(2, '0') + '-' + String(loc.getUTCDate()).padStart(2, '0'); S.time = S.dayStart; S.overrides = {}; S.extra = {};
+    syncInputs(); planAll(); window.scrollTo({ top: 0, behavior: 'smooth' }); return;
+  }
+  const row = e.target.closest('tr[data-si]');
+  if (row && sampleMarkers[+row.dataset.si]) { const mk = sampleMarkers[+row.dataset.si]; map.setView(mk.getLatLng(), Math.max(map.getZoom(), 8)); mk.openPopup(); }
+});
+$('timeline').addEventListener('change', e => {
+  const r = sel(), t = e.target;
+  if (t.dataset.stop != null) { const o = S.overrides[r.id] = S.overrides[r.id] || {}, k = +t.dataset.stop; if (t.value === '') delete o[k]; else o[k] = +t.value; for (const j of Object.keys(o)) if (+j > k) delete o[j]; recomputeAll(); }
+  if (t.dataset.extra != null) { (S.extra[r.id] = S.extra[r.id] || {})[+t.dataset.extra] = +t.value; recomputeAll(); }
+});
+document.addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.id) { const was = openSet.has(d.dataset.id); if (d.open) openSet.add(d.dataset.id); else openSet.delete(d.dataset.id); if (was !== d.open) scheduleRender(); } }, true);
+
+function syncInputs() {
+  $('from').value = S.from.name; $('to').value = S.to.name; $('date').value = S.date; $('time').value = S.time; $('maxH').value = S.maxH; $('maxHv').textContent = S.maxH + ' hours';
+  $('dayStart').value = S.dayStart; $('tow').value = S.tow; $('brk').value = S.brk; $('gust').value = S.gust;
+  $('uT').value = S.uT; $('uD').value = S.uD; $('uW').value = S.uW; unitLabels();
+}
+async function setPlace(which, text) {
+  const errEl = $(which + 'Err'); errEl.textContent = '';
+  if (!text.trim() || text.trim() === S[which].name) { $(which).value = S[which].name; return; }
+  setStatus('Looking up "' + text + '"…');
+  const g = await geocode(text);
+  if (!g) { setStatus(''); errEl.textContent = 'Couldn\'t find "' + text + '". Try a city and state, like "Salina, KS".'; return; }
+  S[which] = g; S.overrides = {}; S.extra = {}; syncInputs(); planAll();
+}
+for (const w of ['from', 'to']) { $(w).addEventListener('change', e => setPlace(w, e.target.value)); $(w).addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); }); }
+$('locate').addEventListener('click', () => {
+  if (!navigator.geolocation) { $('fromErr').textContent = 'This browser can\'t share your location. Type the nearest town instead.'; return; }
+  setStatus('Finding your location…');
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const lat = pos.coords.latitude, lon = pos.coords.longitude; let name = 'My location';
+    try { const j = await (await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat=' + lat + '&lon=' + lon)).json(), a = j.address || {}; const nm = a.city || a.town || a.village || a.county; if (nm) name = 'Near ' + nm + ((a['ISO3166-2-lvl4'] || '').split('-')[1] ? ', ' + a['ISO3166-2-lvl4'].split('-')[1] : ''); } catch (e) { }
+    S.from = { name, lat, lon }; S.overrides = {}; S.extra = {}; $('fromErr').textContent = ''; syncInputs(); planAll();
+  }, () => { setStatus(''); $('fromErr').textContent = 'Couldn\'t get your location (permission may be blocked). Type the nearest town instead.'; }, { timeout: 15000 });
+});
+$('now').addEventListener('click', () => { const n = new Date(); S.date = ymd(n); S.time = hm(n); syncInputs(); save(); refreshWeather(); });
+$('date').addEventListener('change', e => { if (e.target.value) { S.date = e.target.value; save(); refreshWeather(); } });
+$('time').addEventListener('change', e => { if (e.target.value) { S.time = e.target.value; recomputeAll(); } });
+$('dayStart').addEventListener('change', e => { if (e.target.value) { S.dayStart = e.target.value; recomputeAll(); } });
+$('maxH').addEventListener('input', e => { S.maxH = +e.target.value; $('maxHv').textContent = S.maxH + ' hours'; S.overrides = {}; recomputeAll(); });
+$('tow').addEventListener('change', e => { S.tow = +e.target.value; S.overrides = {}; recomputeAll(); });
+$('brk').addEventListener('change', e => { S.brk = +e.target.value; recomputeAll(); });
+$('gust').addEventListener('change', e => { S.gust = +e.target.value; recomputeAll(); });
+for (const u of ['uT', 'uD', 'uW']) $(u).addEventListener('change', e => { S[u] = e.target.value; unitLabels(); recomputeAll(); });
+$('showCams').addEventListener('change', scheduleRender);
+$('showRadar').addEventListener('change', toggleRadar);
+$('radarH').addEventListener('change', toggleRadar);
+$('showRouteWind').addEventListener('change', renderRouteWind);
+async function addVia() {
+  const text = $('via').value.trim(); $('viaErr').textContent = ''; if (!text) return;
+  setStatus('Looking up "' + text + '"…'); const g = await geocode(text); setStatus('');
+  if (!g) { $('viaErr').textContent = 'Couldn\'t find "' + text + '". Try a city and state.'; return; }
+  S.customVias.push(g); $('via').value = ''; S.selected = 'custom'; delete S.overrides.custom; delete S.extra.custom; save();
+  if (!routes.some(r => r.id === 'custom')) routes.push(Object.assign(customDef(), { pending: true }));
+  scheduleRender(); await loadRoute(customDef(), planToken); loadExtras(sel());
+}
+$('addVia').addEventListener('click', addVia);
+$('via').addEventListener('keydown', e => { if (e.key === 'Enter') addVia(); });
+$('viaList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-rmvia]'); if (!b) return;
+  S.customVias.splice(+b.dataset.rmvia, 1); delete S.overrides.custom; save();
+  if (!S.customVias.length) { routes = routes.filter(r => r.id !== 'custom'); if (S.selected === 'custom') S.selected = 'direct'; loadExtras(sel()); scheduleRender(); }
+  else { await loadRoute(customDef(), planToken); loadExtras(sel()); }
+});
+
+syncInputs();
+planAll();
+</script>
+</body>
+</html>
